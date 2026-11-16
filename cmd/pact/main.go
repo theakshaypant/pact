@@ -30,8 +30,8 @@ func main() {
 func run(ctx context.Context, args []string, out, errOut io.Writer) error {
 	d := deps{
 		openGit: git.Open,
-		newEngine: func(verbose bool, params pac.Params) pac.Engine {
-			return pac.New(buildLogger(verbose, errOut), pac.WithParams(params))
+		newEngine: func(verbose bool, params pac.Params, selected string) pac.Engine {
+			return pac.New(buildLogger(verbose, errOut), pac.WithParams(params), pac.WithSelected(selected))
 		},
 		newCluster: func(opts cluster.Options) (clusterManager, error) { return cluster.New(opts) },
 		newRunner: func(progress io.Writer) runRunner {

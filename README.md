@@ -109,6 +109,17 @@ Pipelines can match a CEL expression over the whole event; this one matches
 feature-titled PRs and builds and smoke-tests the binary. The expression
 sees the event type, branches, changed files and the parsed webhook body.
 
+### Run a single pipeline
+
+```bash
+pact run --provider kind --select unit-tests
+```
+
+When an event matches several pipelines, `--select` runs only the one
+whose `metadata.name` (or `generateName`) is given. A name nothing
+matched errors before any cluster work, listing the matched names;
+`pact resolve --select` previews the exact YAML that would be submitted.
+
 ### Supply custom params
 
 ```bash

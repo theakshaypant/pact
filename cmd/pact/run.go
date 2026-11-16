@@ -25,6 +25,7 @@ func newRunCmd(d deps, g *globalFlags) *cobra.Command {
 	var ef eventFlags
 	var pf paramFlags
 	var sf secretFlags
+	var sel selectFlags
 	var provider, kubeconfigPath, workspace, workspaceSize string
 	var keepCloneTasks, noCleanup bool
 	var timeout time.Duration
@@ -45,6 +46,10 @@ fetch-repository, ...) are dropped since the source is pre-populated.
 
 Custom params (--param, --param-file) substitute {{ name }} placeholders
 and are merged into the PipelineRuns' spec.params before submission.
+
+--select <name> restricts the run to the single matched PipelineRun with
+that name or generateName; a name nothing matched errors, listing the
+matched ones.
 
 Secrets (--secret, --secret-file) are created as Kubernetes Secrets in
 the run namespace before submission, so manifests consume them the
@@ -68,7 +73,7 @@ successful run and kept for inspection when any run fails or
 			ctx, cancel := context.WithTimeout(cmd.Context(), timeout)
 			defer cancel()
 
-			p, err := prepare(ctx, d, g, ef, pf)
+			p, err := prepare(ctx, d, g, ef, pf, sel)
 			if err != nil {
 				return err
 			}
@@ -103,6 +108,7 @@ successful run and kept for inspection when any run fails or
 	ef.bind(cmd)
 	pf.bind(cmd)
 	sf.bind(cmd)
+	sel.bind(cmd)
 	cmd.Flags().StringVar(&provider, "provider", cluster.ProviderExternal,
 		"cluster provider (external or kind)")
 	cmd.Flags().StringVar(&kubeconfigPath, "kubeconfig", "",
@@ -121,7 +127,9 @@ successful run and kept for inspection when any run fails or
 }
 
 // planRuns matches and resolves the .tekton definitions into runnable
-// PipelineRuns. A nil result means nothing matched.
+// PipelineRuns. A nil result means nothing matched. With a selection
+// (engine WithSelected), Match itself errors on a name that did not
+// match, so run never exits 0 quietly on a bad name.
 func planRuns(ctx context.Context, p *prepared) ([]*tektonv1.PipelineRun, error) {
 	matches, err := p.engine.Match(ctx, p.tektonDir, p.event)
 	if err != nil {

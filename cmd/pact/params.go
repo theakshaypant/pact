@@ -37,7 +37,7 @@ func (f *paramFlags) bind(cmd *cobra.Command) {
 // the same name — and validates the names. It returns nil params when
 // neither is set.
 func (f *paramFlags) toParams() (pac.Params, error) {
-	if f.cmd != nil && f.cmd.Flags().Changed("param-file") && strings.TrimSpace(f.file) == "" {
+	if explicitlyEmpty(f.cmd, "param-file", f.file) {
 		return nil, errors.New("--param-file must not be empty")
 	}
 	merged := map[string]string{}

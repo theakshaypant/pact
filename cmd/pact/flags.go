@@ -42,12 +42,20 @@ func (f *eventFlags) bind(cmd *cobra.Command) {
 		"comment body on the simulated pull request (matched by on-comment regexes)")
 }
 
+// explicitlyEmpty reports whether flag was passed on the command line
+// with an empty or whitespace-only value, which is distinct from being
+// left unset. A nil cmd (a zero-value flag struct) means nothing was
+// passed at all.
+func explicitlyEmpty(cmd *cobra.Command, flag, value string) bool {
+	return cmd != nil && cmd.Flags().Changed(flag) && strings.TrimSpace(value) == ""
+}
+
 func (f *eventFlags) toOptions() (event.Options, error) {
 	t, err := event.ParseType(f.eventType)
 	if err != nil {
 		return event.Options{}, err
 	}
-	if f.cmd != nil && f.cmd.Flags().Changed("comment") && strings.TrimSpace(f.comment) == "" {
+	if explicitlyEmpty(f.cmd, "comment", f.comment) {
 		return event.Options{}, errors.New("--comment must not be empty or whitespace")
 	}
 	return event.Options{

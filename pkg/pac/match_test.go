@@ -114,6 +114,29 @@ func TestMatchMissingDir(t *testing.T) {
 	assert.Contains(t, err.Error(), "reading tekton directory")
 }
 
+func TestMatchSelectedPipelineRun(t *testing.T) {
+	// A src-only diff matches local-task, pr-only and two-runs-pr; the
+	// selection must leave exactly the named one, so run's Match-then-
+	// Resolve flow needs no selection special case of its own.
+	eng := New(nil, WithSelected("two-runs-pr"))
+	matches, err := eng.Match(context.Background(), basicDir(t), matchEvent(t, event.PullRequest, []string{"src/main.go"}))
+	require.NoError(t, err)
+	require.Len(t, matches, 1)
+	assert.Equal(t, "two-runs-pr", matches[0].PipelineRun)
+	assert.Equal(t, "two-runs.yaml", matches[0].File)
+}
+
+func TestMatchSelectedUnknownIsAnError(t *testing.T) {
+	// docs-only exists in the fixture but does not match a src-only
+	// diff: selecting it must error, listing what did match.
+	eng := New(nil, WithSelected("docs-only"))
+	_, err := eng.Match(context.Background(), basicDir(t), matchEvent(t, event.PullRequest, []string{"src/main.go"}))
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), `"docs-only"`)
+	assert.Contains(t, err.Error(), "does not match")
+	assert.Contains(t, err.Error(), "local-task", "the error must list the matched names")
+}
+
 func TestMatchLabeled(t *testing.T) {
 	t.Run("on-label and label-aware CEL match the labeled event", func(t *testing.T) {
 		eng := New(nil)

@@ -30,16 +30,17 @@ func describeEvent(ev *event.Event) string {
 }
 
 // Resolve hydrates the PipelineRuns matching the event into self-contained
-// multi-document YAML. Only the matched runs are resolved, so the output is
-// exactly what PAC would have run for this event. Referenced local tasks
-// and pipelines are inlined; remote references are not fetched (offline
-// mode) and surface PAC's own error.
+// multi-document YAML. Only the matched runs are resolved — with a
+// selection (WithSelected), only the named one — so the output is exactly
+// what PAC would have run for this event. Referenced local tasks and
+// pipelines are inlined; remote references are not fetched (offline mode)
+// and surface PAC's own error.
 func (e *engine) Resolve(ctx context.Context, tektonDir string, ev *event.Event) ([]byte, error) {
 	res, err := e.evaluate(ctx, tektonDir, ev)
 	if err != nil {
 		return nil, fmt.Errorf("resolving pipelines: %w", err)
 	}
-	if len(res.matchedPRs) == 0 {
+	if len(res.matched) == 0 {
 		return nil, fmt.Errorf("no pipelinerun in %s matches the simulated %s", tektonDir, describeEvent(ev))
 	}
 
@@ -47,8 +48,8 @@ func (e *engine) Resolve(ctx context.Context, tektonDir string, ev *event.Event)
 	// referenced from a pipeline in another, then keep only the matched
 	// PipelineRuns.
 	matched := map[*tektonv1.PipelineRun]bool{}
-	for _, pr := range res.matchedPRs {
-		matched[pr] = true
+	for _, m := range res.matched {
+		matched[m.pr] = true
 	}
 	merged := resolve.NewTektonTypes()
 	for _, name := range sortedFileNames(res.perFile) {

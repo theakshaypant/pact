@@ -118,17 +118,18 @@ func TestParamFlagsToParams(t *testing.T) {
 	})
 }
 
-// runCLIParams executes args with a deps recording the params handed to
-// newEngine.
-func runCLIParams(t *testing.T, args ...string) (pac.Params, error) {
+// runCLIParams executes args with a deps recording the params and
+// selection handed to newEngine.
+func runCLIParams(t *testing.T, args ...string) (pac.Params, string, error) {
 	t.Helper()
 	var gotParams pac.Params
+	var gotSelected string
 	insp := &fakeInspector{snap: cliSnapshot(t.TempDir())}
 	var out, errOut strings.Builder
 	d := deps{
 		openGit: func(string) (git.Inspector, error) { return insp, nil },
-		newEngine: func(_ bool, params pac.Params) pac.Engine {
-			gotParams = params
+		newEngine: func(_ bool, params pac.Params, selected string) pac.Engine {
+			gotParams, gotSelected = params, selected
 			return fakeEng()
 		},
 		out:    &out,
@@ -139,24 +140,24 @@ func runCLIParams(t *testing.T, args ...string) (pac.Params, error) {
 	root.SetOut(&out)
 	root.SetErr(&errOut)
 	err := root.ExecuteContext(context.Background())
-	return gotParams, err
+	return gotParams, gotSelected, err
 }
 
 func TestResolveForwardsParams(t *testing.T) {
-	params, err := runCLIParams(t, "resolve", "--param", "environment=prod", "--param", "greeting=hi")
+	params, _, err := runCLIParams(t, "resolve", "--param", "environment=prod", "--param", "greeting=hi")
 	require.NoError(t, err)
 	assert.Equal(t, pac.Params{"environment": "prod", "greeting": "hi"}, params)
 }
 
 func TestRunForwardsParams(t *testing.T) {
-	params, err := runCLIParams(t, "run", "--param", "environment=prod")
+	params, _, err := runCLIParams(t, "run", "--param", "environment=prod")
 	require.NoError(t, err)
 	assert.Equal(t, pac.Params{"environment": "prod"}, params)
 }
 
 func TestMatchHasNoParamFlags(t *testing.T) {
 	for _, flag := range []string{"--param", "--param-file"} {
-		_, err := runCLIParams(t, "match", flag, "x=1")
+		_, _, err := runCLIParams(t, "match", flag, "x=1")
 		require.Error(t, err, "match must not accept %s", flag)
 		assert.Contains(t, err.Error(), "unknown flag")
 	}
@@ -170,7 +171,7 @@ func TestBadParamErrorsBeforeGitWork(t *testing.T) {
 			assert.Fail(t, "openGit must not run when the params are invalid")
 			return insp, nil
 		},
-		newEngine: func(bool, pac.Params) pac.Engine { return fakeEng() },
+		newEngine: func(bool, pac.Params, string) pac.Engine { return fakeEng() },
 		out:       &out,
 		errOut:    &errOut,
 	}
@@ -182,7 +183,7 @@ func TestBadParamErrorsBeforeGitWork(t *testing.T) {
 }
 
 func TestExplicitlyEmptyParamFileIsAnError(t *testing.T) {
-	_, err := runCLIParams(t, "resolve", "--param-file", "")
+	_, _, err := runCLIParams(t, "resolve", "--param-file", "")
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "--param-file must not be empty")
 }

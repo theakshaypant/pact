@@ -35,7 +35,7 @@ func (f *secretFlags) bind(cmd *cobra.Command) {
 // on the same name.key — and validates them. It returns nil secrets when
 // neither is set.
 func (f *secretFlags) toSecrets() (runner.Secrets, error) {
-	if f.cmd != nil && f.cmd.Flags().Changed("secret-file") && strings.TrimSpace(f.file) == "" {
+	if explicitlyEmpty(f.cmd, "secret-file", f.file) {
 		return nil, errors.New("--secret-file must not be empty")
 	}
 	merged := map[string]string{}

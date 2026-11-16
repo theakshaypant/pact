@@ -32,8 +32,9 @@ type Engine interface {
 }
 
 type engine struct {
-	log    *zap.SugaredLogger
-	params Params
+	log      *zap.SugaredLogger
+	params   Params
+	selected string
 }
 
 // Option configures an Engine.
@@ -44,6 +45,14 @@ type Option func(*engine)
 // merged into every matched PipelineRun's spec.params at resolve time.
 func WithParams(p Params) Option {
 	return func(e *engine) { e.params = p }
+}
+
+// WithSelected restricts matching and resolution to the single
+// PipelineRun whose metadata.name or generateName is name: both Match
+// and Resolve see only that run, and a name nothing matched is an error
+// listing the ones that did. An empty name keeps every match.
+func WithSelected(name string) Option {
+	return func(e *engine) { e.selected = name }
 }
 
 // New creates an Engine. A nil logger is replaced with a no-op logger.

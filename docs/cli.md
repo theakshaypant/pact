@@ -20,8 +20,8 @@ No command takes positional arguments.
 | Command | [Event flags](#event-flags) | [Param flags](#param-flags) | [Cluster flags](#cluster-flags) | Own flags |
 | --- | --- | --- | --- | --- |
 | [`match`](#match) | yes | – | – | – |
-| [`resolve`](#resolve) | yes | yes | – | – |
-| [`run`](#run) | yes | yes | yes | `--workspace`, `--workspace-size`, `--keep-clone-tasks`, `--no-cleanup`, `--secret`, `--secret-file` |
+| [`resolve`](#resolve) | yes | yes | – | `--select` |
+| [`run`](#run) | yes | yes | yes | `--select`, `--workspace`, `--workspace-size`, `--keep-clone-tasks`, `--no-cleanup`, `--secret`, `--secret-file` |
 | [`up`](#up) | – | – | yes | `--tekton-version` |
 | [`down`](#down) | – | – | yes | `--force` |
 
@@ -35,12 +35,24 @@ event, one per line, each file once. No match: empty output, exit 0.
 
 ### resolve
 
-Takes the [event flags](#event-flags) and [param flags](#param-flags).
+Takes the [event flags](#event-flags), [param flags](#param-flags) and
+`--select`.
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `--select <name>` | – | Hydrate only the matched PipelineRun with this `metadata.name` or `generateName`. |
 
 Prints the hydrated PipelineRun YAML — placeholders substituted, local
 tasks and pipelines inlined, params applied — as a multi-document stream
 on stdout. No match: error. Remote taskRefs are not fetched; they error.
 Offline.
+
+With `--select`, the output previews exactly what
+`pact run --select <name>` would submit: a name no matched pipeline
+carries errors, listing the matched names. The param typo check then
+also considers only the selected pipeline — a `--param` it alone does
+not use errors. An explicitly empty or whitespace-only `--select`
+errors.
 
 ### run
 
@@ -49,6 +61,7 @@ Takes the [event flags](#event-flags), [param flags](#param-flags) and
 
 | Flag | Default | Description |
 | --- | --- | --- |
+| `--select <name>` | – | Run only the matched PipelineRun with this `metadata.name` or `generateName`. |
 | `--workspace <name>` | – | Pipeline workspace to bind the source to. Default: the one named `source`, else the single declared workspace. |
 | `--workspace-size <size>` | `1Gi` | Size of the source workspace volume. |
 | `--keep-clone-tasks` | off | Do not drop repository-fetching tasks. |
@@ -64,6 +77,11 @@ Tekton (like `pact up`), packages the repository — respecting
 volume, and submits the runs sequentially, streaming logs as
 `[task : step]`, one color per task.
 
+- `--select` runs only the named PipelineRun; a name no matched
+  pipeline carries errors before any cluster work, listing the matched
+  names — so `run --select` never exits 0 quietly on a name that did
+  not match. The param typo check then also considers only the selected
+  pipeline. An explicitly empty or whitespace-only `--select` errors.
 - `--workspace` must name a declared workspace. A pipeline declaring no
   workspace, or several with neither `source` nor an override: error.
 - Repository-fetching tasks and steps (`git-clone`,

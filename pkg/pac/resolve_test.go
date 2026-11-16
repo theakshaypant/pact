@@ -10,6 +10,7 @@ import (
 	"github.com/stretchr/testify/require"
 	tektonv1 "github.com/tektoncd/pipeline/pkg/apis/pipeline/v1"
 	"github.com/theakshaypant/pact/pkg/event"
+	"github.com/theakshaypant/pact/test/pkg/pacdef"
 	"sigs.k8s.io/yaml"
 )
 
@@ -185,4 +186,59 @@ func TestResolveWithoutCustomParamsLeavesManifestAlone(t *testing.T) {
 	require.Len(t, prs[0].Spec.Params, 1)
 	assert.Equal(t, "environment", prs[0].Spec.Params[0].Name)
 	assert.Equal(t, "{{ environment }}", prs[0].Spec.Params[0].Value.StringVal)
+}
+
+func TestResolveSelectedPipelineRun(t *testing.T) {
+	// A src-only diff matches pr-only, local-task and two-runs-pr; the
+	// selection must leave exactly the named one.
+	eng := New(nil, WithSelected("two-runs-pr"))
+	out, err := eng.Resolve(context.Background(), basicDir(t), matchEvent(t, event.PullRequest, []string{"src/main.go"}))
+	require.NoError(t, err)
+
+	prs := parsePipelineRuns(t, string(out))
+	require.Len(t, prs, 1)
+	assert.Equal(t, "two-runs-pr", strings.TrimSuffix(prs[0].GenerateName, "-"))
+}
+
+func TestResolveSelectedUnknownIsAnError(t *testing.T) {
+	// docs-only exists in the fixture but does not match a src-only
+	// diff: selecting it must error, listing what did match.
+	eng := New(nil, WithSelected("docs-only"))
+	_, err := eng.Resolve(context.Background(), basicDir(t), matchEvent(t, event.PullRequest, []string{"src/main.go"}))
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), `"docs-only"`)
+	assert.Contains(t, err.Error(), "does not match")
+	assert.Contains(t, err.Error(), "local-task", "the error must list the matched names")
+	assert.Contains(t, err.Error(), "two-runs-pr")
+}
+
+func TestResolveSelectedNoEventMatchIsAnError(t *testing.T) {
+	// Nothing matches at all: the selection error names the pipeline
+	// rather than falling back to the generic no-match message.
+	eng := New(nil, WithSelected("no-match"))
+	_, err := eng.Resolve(context.Background(), nomatchDir(t), matchEvent(t, event.Push, nil))
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), `"no-match"`)
+	assert.Contains(t, err.Error(), "does not match")
+}
+
+func TestResolveSelectedScopesParamTypoCheck(t *testing.T) {
+	// environment is referenced only by other-run's file: selecting
+	// sel-run must make the param unknown (a typo against what will
+	// actually run) instead of letting it through as silently unused.
+	dir := pacdef.Dir{
+		"select-a.yaml": pacdef.PipelineRun("sel-run").OnPullRequest("main").Script("echo selected"),
+		"select-b.yaml": pacdef.PipelineRun("other-run").OnPullRequest("main").Script("echo {{ environment }}"),
+	}.Write(t)
+
+	eng := New(nil, WithParams(Params{"environment": "prod"}), WithSelected("sel-run"))
+	_, err := eng.Resolve(context.Background(), dir, matchEvent(t, event.PullRequest, nil))
+	require.Error(t, err)
+	assert.ErrorIs(t, err, ErrUnknownParams)
+
+	// Selecting the run that uses the param resolves it fine.
+	eng = New(nil, WithParams(Params{"environment": "prod"}), WithSelected("other-run"))
+	out, err := eng.Resolve(context.Background(), dir, matchEvent(t, event.PullRequest, nil))
+	require.NoError(t, err)
+	require.Len(t, parsePipelineRuns(t, string(out)), 1)
 }

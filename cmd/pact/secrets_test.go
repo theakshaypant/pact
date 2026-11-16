@@ -110,7 +110,7 @@ func TestBadSecretErrorsBeforeGitWork(t *testing.T) {
 			assert.Fail(t, "openGit must not run when the secrets are invalid")
 			return insp, nil
 		},
-		newEngine: func(bool, pac.Params) pac.Engine { return fakeEng() },
+		newEngine: func(bool, pac.Params, string) pac.Engine { return fakeEng() },
 		newCluster: func(cluster.Options) (clusterManager, error) {
 			assert.Fail(t, "no cluster work is needed for an invalid secret")
 			return &fakeClusterManager{}, nil
@@ -129,7 +129,7 @@ func TestBadSecretErrorsBeforeGitWork(t *testing.T) {
 func TestResolveAndMatchHaveNoSecretFlags(t *testing.T) {
 	for _, cmd := range []string{"resolve", "match"} {
 		for _, flag := range []string{"--secret", "--secret-file"} {
-			_, err := runCLIParams(t, cmd, flag, "x=1")
+			_, _, err := runCLIParams(t, cmd, flag, "x=1")
 			require.Error(t, err, "%s must not accept %s", cmd, flag)
 			assert.Contains(t, err.Error(), "unknown flag")
 		}
@@ -137,7 +137,7 @@ func TestResolveAndMatchHaveNoSecretFlags(t *testing.T) {
 }
 
 func TestExplicitlyEmptySecretFileIsAnError(t *testing.T) {
-	_, err := runCLIParams(t, "run", "--secret-file", "")
+	_, _, err := runCLIParams(t, "run", "--secret-file", "")
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "--secret-file must not be empty")
 }

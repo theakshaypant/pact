@@ -9,6 +9,7 @@ import (
 func newResolveCmd(d deps, g *globalFlags) *cobra.Command {
 	var ef eventFlags
 	var pf paramFlags
+	var sel selectFlags
 	cmd := &cobra.Command{
 		Use:   "resolve",
 		Short: "Print the hydrated PipelineRun YAML matching the simulated event",
@@ -22,11 +23,15 @@ Custom params (--param, --param-file) substitute {{ name }} placeholders
 and are merged into the PipelineRuns' spec.params, so the output previews
 exactly what ` + "`pact run`" + ` would submit with them.
 
+--select <name> hydrates only the matched PipelineRun with that name or
+generateName, previewing exactly what ` + "`pact run --select`" + ` would
+submit; a name nothing matched errors, listing the matched ones.
+
 Remote task references are not fetched (offline mode); they fail with an
 error instead. Redirect stderr to keep the YAML stream clean.`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
-			p, err := prepare(cmd.Context(), d, g, ef, pf)
+			p, err := prepare(cmd.Context(), d, g, ef, pf, sel)
 			if err != nil {
 				return err
 			}
@@ -42,5 +47,6 @@ error instead. Redirect stderr to keep the YAML stream clean.`,
 	}
 	ef.bind(cmd)
 	pf.bind(cmd)
+	sel.bind(cmd)
 	return cmd
 }
